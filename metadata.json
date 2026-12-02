@@ -1,0 +1,6 @@
+{
+  "name": "گویش‌نامه — فرهنگ زنده گویش‌های ایران",
+  "description": "دانشنامه مشارکتی، آرشیو صوتی و ادبی و هم‌صحبت هوشمند برای حفظ و آموزش گویش‌های محلی ایران، با فاز اول گویش گنابادی.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

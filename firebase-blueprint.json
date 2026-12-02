@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile and contribution stats (PII isolated to owner and admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "approvedContributions": { "type": "integer" },
+        "bestQuizScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "approvedContributions", "bestQuizScore", "createdAt", "updatedAt"]
+    },
+    "Region": {
+      "title": "Region",
+      "description": "An Iranian city or dialect area supported by Guyesh-Nameh (starting with Gonabad).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "englishName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "province": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["active", "upcoming"] },
+        "subRegions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "englishName", "province", "description", "status", "subRegions", "createdAt", "updatedAt"]
+    },
+    "Word": {
+      "title": "Word",
+      "description": "Approved local dialect dictionary entry with regional variants and source citations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "term": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phonetic": { "type": "string", "maxLength": 160 },
+        "meaning": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "exampleDialect": { "type": "string", "maxLength": 400 },
+        "examplePersian": { "type": "string", "maxLength": 400 },
+        "poetryCouplet": { "type": "string", "maxLength": 500 },
+        "culturalNote": { "type": "string", "maxLength": 1500 },
+        "sourceTitle": { "type": "string", "maxLength": 200 },
+        "variants": { "type": "array" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "revisionCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "term", "phonetic", "meaning", "category", "exampleDialect", "examplePersian", "poetryCouplet", "culturalNote", "sourceTitle", "variants", "authorId", "authorName", "revisionCount", "createdAt", "updatedAt"]
+    },
+    "Pronunciation": {
+      "title": "Pronunciation",
+      "description": "Short native speaker voice recording (WebM/Opus base64 <= 220KB) attached to a dictionary word.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "wordId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subRegion": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "speakerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "audioData": { "type": "string", "minLength": 10, "maxLength": 220000 },
+        "mimeType": { "type": "string", "minLength": 5, "maxLength": 60 },
+        "durationSec": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "wordId", "regionId", "subRegion", "speakerName", "audioData", "mimeType", "durationSec", "status", "authorId", "createdAt", "updatedAt"]
+    },
+    "FolkloreItem": {
+      "title": "FolkloreItem",
+      "description": "Approved proverb, local poetry excerpt, or cultural tradition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["proverb", "poem", "tradition"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "dialectText": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "persianTranslation": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "culturalExplanation": { "type": "string", "maxLength": 1500 },
+        "poetOrSource": { "type": "string", "maxLength": 200 },
+        "relatedTerms": { "type": "array" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "type", "title", "dialectText", "persianTranslation", "culturalExplanation", "poetOrSource", "relatedTerms", "authorId", "authorName", "createdAt", "updatedAt"]
+    },
+    "ReferenceBook": {
+      "title": "ReferenceBook",
+      "description": "Uploaded dialect encyclopedia, poetry collection, or research document with author permission.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "publishYear": { "type": "string", "maxLength": 30 },
+        "sourceType": { "type": "string", "enum": ["encyclopedia", "poetry", "research", "oral"] },
+        "permissionNote": { "type": "string", "maxLength": 300 },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "excerptText": { "type": "string", "maxLength": 40000 },
+        "extractedWordsCount": { "type": "integer" },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "title", "author", "publishYear", "sourceType", "permissionNote", "summary", "excerptText", "extractedWordsCount", "uploadedBy", "createdAt", "updatedAt"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Community-submitted word, edit, regional variant note, or folklore proposal awaiting admin approval.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "regionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["new_word", "edit_word", "variant_note", "new_folklore"] },
+        "targetWordId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "term": { "type": "string", "maxLength": 120 },
+        "phonetic": { "type": "string", "maxLength": 160 },
+        "meaning": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "maxLength": 80 },
+        "exampleDialect": { "type": "string", "maxLength": 400 },
+        "examplePersian": { "type": "string", "maxLength": 400 },
+        "poetryCouplet": { "type": "string", "maxLength": 500 },
+        "culturalNote": { "type": "string", "maxLength": 1500 },
+        "sourceTitle": { "type": "string", "maxLength": 200 },
+        "subRegion": { "type": "string", "maxLength": 80 },
+        "folkloreType": { "type": "string", "maxLength": 30 },
+        "summaryNote": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "regionId", "kind", "targetWordId", "title", "term", "phonetic", "meaning", "category", "exampleDialect", "examplePersian", "poetryCouplet", "culturalNote", "sourceTitle", "subRegion", "folkloreType", "summaryNote", "status", "adminNote", "authorId", "authorName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and stats; private to owner and admin."
+    },
+    "/regions/{regionId}": {
+      "schema": { "$ref": "#/entities/Region" },
+      "description": "Supported Iranian cities and dialect zones."
+    },
+    "/words/{wordId}": {
+      "schema": { "$ref": "#/entities/Word" },
+      "description": "Approved dialect dictionary entries."
+    },
+    "/pronunciations/{pronunciationId}": {
+      "schema": { "$ref": "#/entities/Pronunciation" },
+      "description": "Native speaker audio clips for words."
+    },
+    "/folklore/{itemId}": {
+      "schema": { "$ref": "#/entities/FolkloreItem" },
+      "description": "Approved proverbs, local poetry, and cultural traditions."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/ReferenceBook" },
+      "description": "Uploaded reference books and dialect encyclopedias."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Community moderation queue for words, edits, variants, and folklore."
+    }
+  }
+}

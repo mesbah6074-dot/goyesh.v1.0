@@ -1,0 +1,421 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'mesbah.6074@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'approvedContributions', 'bestQuizScore', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'approvedContributions', 'bestQuizScore', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role is string && data.role in ['user', 'admin']
+        && data.approvedContributions is int && data.approvedContributions >= 0 && data.approvedContributions <= 100000
+        && data.bestQuizScore is int && data.bestQuizScore >= 0 && data.bestQuizScore <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRegion(data, regionId) {
+      return data.keys().hasAll(['id', 'name', 'englishName', 'province', 'description', 'status', 'subRegions', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'englishName', 'province', 'description', 'status', 'subRegions', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == regionId && isValidId(data.id) && data.id.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.englishName is string && data.englishName.size() >= 1 && data.englishName.size() <= 80
+        && data.province is string && data.province.size() >= 1 && data.province.size() <= 80
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1000
+        && data.status is string && data.status in ['active', 'upcoming']
+        && data.subRegions is list && data.subRegions.size() <= 25
+        && (data.subRegions.size() == 0 || data.subRegions[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWord(data, wordId) {
+      return data.keys().hasAll([
+          'id', 'regionId', 'term', 'phonetic', 'meaning', 'category',
+          'exampleDialect', 'examplePersian', 'poetryCouplet', 'culturalNote',
+          'sourceTitle', 'variants', 'authorId', 'authorName', 'revisionCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'regionId', 'term', 'phonetic', 'meaning', 'category',
+          'exampleDialect', 'examplePersian', 'poetryCouplet', 'culturalNote',
+          'sourceTitle', 'variants', 'authorId', 'authorName', 'revisionCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == wordId && isValidId(data.id)
+        && data.regionId is string && isValidId(data.regionId) && data.regionId.size() <= 64
+        && data.term is string && data.term.size() >= 1 && data.term.size() <= 120
+        && data.phonetic is string && data.phonetic.size() <= 160
+        && data.meaning is string && data.meaning.size() >= 1 && data.meaning.size() <= 600
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.exampleDialect is string && data.exampleDialect.size() <= 400
+        && data.examplePersian is string && data.examplePersian.size() <= 400
+        && data.poetryCouplet is string && data.poetryCouplet.size() <= 500
+        && data.culturalNote is string && data.culturalNote.size() <= 1500
+        && data.sourceTitle is string && data.sourceTitle.size() <= 200
+        && data.variants is list && data.variants.size() <= 15
+        && (data.variants.size() == 0 || data.variants[0] is map)
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.revisionCount is int && data.revisionCount >= 1 && data.revisionCount <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPronunciation(data, pronunciationId) {
+      return data.keys().hasAll([
+          'id', 'wordId', 'regionId', 'subRegion', 'speakerName',
+          'audioData', 'mimeType', 'durationSec', 'status', 'authorId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'wordId', 'regionId', 'subRegion', 'speakerName',
+          'audioData', 'mimeType', 'durationSec', 'status', 'authorId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == pronunciationId && isValidId(data.id)
+        && data.wordId is string && isValidId(data.wordId)
+        && data.regionId is string && isValidId(data.regionId) && data.regionId.size() <= 64
+        && data.subRegion is string && data.subRegion.size() >= 1 && data.subRegion.size() <= 80
+        && data.speakerName is string && data.speakerName.size() >= 1 && data.speakerName.size() <= 120
+        && data.audioData is string && data.audioData.size() >= 10 && data.audioData.size() <= 220000
+        && data.mimeType is string && data.mimeType.size() >= 5 && data.mimeType.size() <= 60
+        && data.durationSec is number && data.durationSec > 0 && data.durationSec <= 8
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.authorId is string && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFolklore(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'regionId', 'type', 'title', 'dialectText', 'persianTranslation',
+          'culturalExplanation', 'poetOrSource', 'relatedTerms', 'authorId',
+          'authorName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'regionId', 'type', 'title', 'dialectText', 'persianTranslation',
+          'culturalExplanation', 'poetOrSource', 'relatedTerms', 'authorId',
+          'authorName', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == itemId && isValidId(data.id)
+        && data.regionId is string && isValidId(data.regionId) && data.regionId.size() <= 64
+        && data.type is string && data.type in ['proverb', 'poem', 'tradition']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.dialectText is string && data.dialectText.size() >= 1 && data.dialectText.size() <= 1200
+        && data.persianTranslation is string && data.persianTranslation.size() >= 1 && data.persianTranslation.size() <= 1200
+        && data.culturalExplanation is string && data.culturalExplanation.size() <= 1500
+        && data.poetOrSource is string && data.poetOrSource.size() <= 200
+        && data.relatedTerms is list && data.relatedTerms.size() <= 10
+        && (data.relatedTerms.size() == 0 || data.relatedTerms[0] is string)
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBook(data, bookId) {
+      return data.keys().hasAll([
+          'id', 'regionId', 'title', 'author', 'publishYear', 'sourceType',
+          'permissionNote', 'summary', 'excerptText', 'extractedWordsCount',
+          'uploadedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'regionId', 'title', 'author', 'publishYear', 'sourceType',
+          'permissionNote', 'summary', 'excerptText', 'extractedWordsCount',
+          'uploadedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == bookId && isValidId(data.id)
+        && data.regionId is string && isValidId(data.regionId) && data.regionId.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 160
+        && data.publishYear is string && data.publishYear.size() <= 30
+        && data.sourceType is string && data.sourceType in ['encyclopedia', 'poetry', 'research', 'oral']
+        && data.permissionNote is string && data.permissionNote.size() <= 300
+        && data.summary is string && data.summary.size() <= 1200
+        && data.excerptText is string && data.excerptText.size() <= 40000
+        && data.extractedWordsCount is int && data.extractedWordsCount >= 0 && data.extractedWordsCount <= 100000
+        && data.uploadedBy is string && isValidId(data.uploadedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data, submissionId) {
+      return data.keys().hasAll([
+          'id', 'regionId', 'kind', 'targetWordId', 'title', 'term', 'phonetic',
+          'meaning', 'category', 'exampleDialect', 'examplePersian', 'poetryCouplet',
+          'culturalNote', 'sourceTitle', 'subRegion', 'folkloreType', 'summaryNote',
+          'status', 'adminNote', 'authorId', 'authorName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'regionId', 'kind', 'targetWordId', 'title', 'term', 'phonetic',
+          'meaning', 'category', 'exampleDialect', 'examplePersian', 'poetryCouplet',
+          'culturalNote', 'sourceTitle', 'subRegion', 'folkloreType', 'summaryNote',
+          'status', 'adminNote', 'authorId', 'authorName', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == submissionId && isValidId(data.id)
+        && data.regionId is string && isValidId(data.regionId) && data.regionId.size() <= 64
+        && data.kind is string && data.kind in ['new_word', 'edit_word', 'variant_note', 'new_folklore']
+        && data.targetWordId is string && data.targetWordId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.term is string && data.term.size() <= 120
+        && data.phonetic is string && data.phonetic.size() <= 160
+        && data.meaning is string && data.meaning.size() <= 600
+        && data.category is string && data.category.size() <= 80
+        && data.exampleDialect is string && data.exampleDialect.size() <= 400
+        && data.examplePersian is string && data.examplePersian.size() <= 400
+        && data.poetryCouplet is string && data.poetryCouplet.size() <= 500
+        && data.culturalNote is string && data.culturalNote.size() <= 1500
+        && data.sourceTitle is string && data.sourceTitle.size() <= 200
+        && data.subRegion is string && data.subRegion.size() <= 80
+        && data.folkloreType is string && data.folkloreType.size() <= 30
+        && data.summaryNote is string && data.summaryNote.size() <= 600
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.adminNote is string && data.adminNote.size() <= 400
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (PII isolated)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().approvedContributions == 0
+        && (incoming().role == 'user' || isBootstrapAdmin());
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'approvedContributions', 'bestQuizScore', 'updatedAt'])) ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().approvedContributions == existing().approvedContributions &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'bestQuizScore', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // 2. Regions (Public catalog, admin-managed)
+    match /regions/{regionId} {
+      allow get: if isValidId(regionId);
+      allow list: if resource.data.status in ['active', 'upcoming'];
+      allow create: if isAdmin()
+        && isValidId(regionId)
+        && isValidRegion(incoming(), regionId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(regionId)
+        && isValidRegion(incoming(), regionId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'englishName', 'province', 'description', 'status', 'subRegions', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(regionId);
+    }
+
+    // 3. Dictionary Words (Public approved catalog, admin-published)
+    match /words/{wordId} {
+      allow get: if isValidId(wordId);
+      allow list: if resource.data.regionId is string;
+      allow create: if isAdmin()
+        && isValidId(wordId)
+        && isValidWord(incoming(), wordId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/regions/$(incoming().regionId));
+      allow update: if isAdmin()
+        && isValidId(wordId)
+        && isValidWord(incoming(), wordId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'regionId', 'term', 'phonetic', 'meaning', 'category',
+          'exampleDialect', 'examplePersian', 'poetryCouplet', 'culturalNote',
+          'sourceTitle', 'variants', 'revisionCount', 'updatedAt'
+        ])
+        && exists(/databases/$(database)/documents/regions/$(incoming().regionId));
+      allow delete: if isAdmin() && isValidId(wordId);
+    }
+
+    // 4. Native Audio Pronunciations
+    match /pronunciations/{pronunciationId} {
+      allow get: if isValidId(pronunciationId) && (
+        existing().status == 'approved' ||
+        (isSignedIn() && existing().authorId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if resource.data.status == 'approved'
+        || (isSignedIn() && resource.data.authorId == request.auth.uid)
+        || isBootstrapAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(pronunciationId)
+        && isValidPronunciation(incoming(), pronunciationId)
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().status == 'pending' || isAdmin())
+        && exists(/databases/$(database)/documents/regions/$(incoming().regionId))
+        && exists(/databases/$(database)/documents/words/$(incoming().wordId));
+      allow update: if isAdmin()
+        && isValidId(pronunciationId)
+        && isValidPronunciation(incoming(), pronunciationId)
+        && incoming().id == existing().id
+        && incoming().authorId == existing().authorId
+        && incoming().wordId == existing().wordId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(pronunciationId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().authorId == request.auth.uid && existing().status == 'pending')
+      );
+    }
+
+    // 5. Cultural Folklore (Proverbs, Poems, Traditions)
+    match /folklore/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if resource.data.regionId is string;
+      allow create: if isAdmin()
+        && isValidId(itemId)
+        && isValidFolklore(incoming(), itemId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/regions/$(incoming().regionId));
+      allow update: if isAdmin()
+        && isValidId(itemId)
+        && isValidFolklore(incoming(), itemId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'type', 'title', 'dialectText', 'persianTranslation',
+          'culturalExplanation', 'poetOrSource', 'relatedTerms', 'updatedAt'
+        ])
+        && exists(/databases/$(database)/documents/regions/$(incoming().regionId));
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // 6. Reference Books & Authoritative Sources
+    match /books/{bookId} {
+      allow get: if isValidId(bookId);
+      allow list: if resource.data.regionId is string;
+      allow create: if isAdmin()
+        && isValidId(bookId)
+        && isValidBook(incoming(), bookId)
+        && incoming().uploadedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/regions/$(incoming().regionId));
+      allow update: if isAdmin()
+        && isValidId(bookId)
+        && isValidBook(incoming(), bookId)
+        && incoming().id == existing().id
+        && incoming().uploadedBy == existing().uploadedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'author', 'publishYear', 'sourceType', 'permissionNote',
+          'summary', 'excerptText', 'extractedWordsCount', 'updatedAt'
+        ])
+        && exists(/databases/$(database)/documents/regions/$(incoming().regionId));
+      allow delete: if isAdmin() && isValidId(bookId);
+    }
+
+    // 7. Community Submissions Queue
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (
+        (isSignedIn() && existing().authorId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (isSignedIn() && resource.data.authorId == request.auth.uid)
+        || isBootstrapAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming(), submissionId)
+        && incoming().authorId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/regions/$(incoming().regionId));
+      allow update: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming(), submissionId)
+        && incoming().id == existing().id
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])) ||
+          (
+            request.auth.uid == existing().authorId &&
+            existing().status == 'pending' &&
+            incoming().status == 'pending' &&
+            incoming().adminNote == existing().adminNote &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'term', 'phonetic', 'meaning', 'category', 'exampleDialect', 'examplePersian', 'poetryCouplet', 'culturalNote', 'sourceTitle', 'subRegion', 'summaryNote', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(submissionId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().authorId == request.auth.uid && existing().status == 'pending')
+      );
+    }
+  }
+}
